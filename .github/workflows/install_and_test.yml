@@ -1,27 +1,35 @@
 name: install_and_test
 on: push
+
+permissions:
+  contents: read
+
 jobs:
-  Ubuntu:
-    name: Ubuntu Tests
-    runs-on: ubuntu-latest
+  test:
+    name: ${{ matrix.platform }} Tests
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {platform: Ubuntu, runner: ubuntu-latest}
+          - {platform: macOS, runner: macos-latest}
+          - {platform: Windows, runner: windows-latest}
     steps:
-      - name: Install
-        run: python3 -m pip install "https://github.com/dpinney/multiplatform_pip/archive/main.zip"
-      - name: Run Tests
-        run: python3 -c "import mpp"
-  macOS:
-    name: macOS Tests
-    runs-on: macos-latest
-    steps:
-      - name: Install
-        run: python3 -m pip install "https://github.com/dpinney/multiplatform_pip/archive/main.zip"
-      - name: Run Tests
-        run: python3 -c "import mpp"
-  Windows:
-    name: Windows Tests
-    runs-on: windows-latest
-    steps:
-      - name: Install
-        run: python -m pip install "https://github.com/dpinney/multiplatform_pip/archive/main.zip"
-      - name: Run Tests
-        run: python -c "import mpp"
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+      - name: Test the checkout and installed package in a path with spaces
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            python -m venv ".test env"
+            py=".test env/Scripts/python.exe"
+          else
+            python3 -m venv ".test env"
+            py=".test env/bin/python"
+          fi
+          "$py" -m unittest discover -s tests -v
+          "$py" -m pip install .
+          # Isolated mode imports the installed wheel, even from the source directory.
+          "$py" -I -c "import mpp; assert mpp.arr2d[0, 1] == 2"
